@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Appointment Reminder</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 24px; background: #f4f7fb; color: #1a1a1a; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1, h2 { margin-top: 0; }
+    .card { background: white; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); padding: 24px; margin-bottom: 24px; }
+    label { display: block; margin-top: 16px; }
+    input, button { width: 100%; padding: 12px 14px; font-size: 1rem; border: 1px solid #d7dce8; border-radius: 8px; }
+    button { margin-top: 18px; background: #2563eb; color: white; border: none; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .notice { margin-top: 12px; color: #065f46; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Appointment Reminder</h1>
+      <p>Enter a customer name, phone number, and appointment time. The app saves the appointment and sends a confirmation message.</p>
+      <form id="appointment-form">
+        <label>
+          Customer Name
+          <input type="text" id="customerName" required placeholder="Jane Doe" />
+        </label>
+        <label>
+          Phone Number
+          <input type="tel" id="phone" required placeholder="1234567890" maxlength="10" pattern="\d{10}" />
+          <small>Enter exactly 10 digits.</small>
+        </label>
+        <label>
+          Appointment Time
+          <input type="datetime-local" id="appointmentTime" required />
+        </label>
+        <button type="submit">Save Appointment</button>
+      </form>
+      <p class="notice" id="message"></p>
+    </div>
+
+    <div class="card">
+      <h2>Live Appointment Dashboard</h2>
+      <div id="appointments-container">Loading appointments...</div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('appointment-form');
+    const messageEl = document.getElementById('message');
+    const appointmentsContainer = document.getElementById('appointments-container');
+
+    function formatDate(iso) {
+      return new Date(iso).toLocaleString();
+    }
+
+    async function loadAppointments() {
+      const resp = await fetch('/api/appointments');
+      const appointments = await resp.json();
+
+      if (!Array.isArray(appointments) || appointments.length === 0) {
+        appointmentsContainer.innerHTML = '<p>No appointments yet.</p>';
+        return;
+      }
+
+      const rows = appointments.map(app => `
+        <tr>
+          <td>${app.customer_name}</td>
+          <td>${app.phone}</td>
+          <td>${formatDate(app.appointment_time)}</td>
+          <td>${app.confirmed_sent ? 'Yes' : 'No'}</td>
+          <td>${app.reminder_sent ? 'Yes' : 'No'}</td>
+        </tr>
+      `).join('');
+
+      appointmentsContainer.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Phone</th>
+              <th>Appointment Time</th>
+              <th>Confirmed</th>
+              <th>Reminder</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    function getLocalDatetimeMinValue() {
+      const now = new Date();
+      now.setSeconds(0, 0);
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      return `${year}-${month}-${day}T${hours}:${minutes}`;
+    }
+
+    const appointmentTimeInput = document.getElementById('appointmentTime');
+    appointmentTimeInput.min = getLocalDatetimeMinValue();
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      messageEl.textContent = '';
+
+      const payload = {
+        customerName: document.getElementById('customerName').value.trim(),
+        phone: document.getElementById('phone').value.trim(),
+        appointmentTime: document.getElementById('appointmentTime').value,
+      };
+
+      const digitsOnlyPhone = payload.phone.replace(/\D/g, '');
+      if (digitsOnlyPhone.length !== 10) {
+        messageEl.textContent = 'Error: Phone number must be exactly 10 digits.';
+        return;
+      }
+
+      if (!payload.appointmentTime) {
+        messageEl.textContent = 'Error: Appointment time is required.';
+        return;
+      }
+
+      const selectedDate = new Date(payload.appointmentTime);
+      const now = new Date();
+      if (selectedDate < now) {
+        messageEl.textContent = 'Error: Appointment time must be today or later.';
+        return;
+      }
+
+      payload.phone = digitsOnlyPhone;
+
+      try {
+        const response = await fetch('/api/appointments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || 'Failed to save appointment');
+        }
+
+        const result = await response.json();
+        messageEl.textContent = 'Appointment saved successfully.';
+        form.reset();
+        loadAppointments();
+      } catch (error) {
+        messageEl.textContent = `Error: ${error.message}`;
+      }
+    });
+
+    loadAppointments();
+    setInterval(loadAppointments, 15000);
+  </script>
+</body>
+</html>

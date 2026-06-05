@@ -1,0 +1,16 @@
+{
+  "name": "whatsapp-appointment-reminder",
+  "version": "1.0.0",
+  "description": "Simple WhatsApp/SMS appointment reminder system with live dashboard.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "sqlite3": "^5.1.6",
+    "twilio": "^4.9.0"
+  }
+}
