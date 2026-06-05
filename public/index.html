@@ -26,12 +26,12 @@
       <form id="appointment-form">
         <label>
           Customer Name
-          <input type="text" id="customerName" required placeholder="Jane Doe" />
+          <input type="text" id="customerName" required placeholder="xyz" />
         </label>
         <label>
           Phone Number
-          <input type="tel" id="phone" required placeholder="1234567890" maxlength="10" pattern="\d{10}" />
-          <small>Enter exactly 10 digits.</small>
+          <input type="tel" id="phone" required placeholder="xxxxxxxxxx" />
+          <small>10-digit US number, or include a country code like +44...</small>
         </label>
         <label>
           Appointment Time
@@ -117,8 +117,8 @@
       };
 
       const digitsOnlyPhone = payload.phone.replace(/\D/g, '');
-      if (digitsOnlyPhone.length !== 10) {
-        messageEl.textContent = 'Error: Phone number must be exactly 10 digits.';
+      if (digitsOnlyPhone.length < 10 || digitsOnlyPhone.length > 15) {
+        messageEl.textContent = 'Error: Enter a valid phone number (10-digit US, or with a country code).';
         return;
       }
 
@@ -134,7 +134,8 @@
         return;
       }
 
-      payload.phone = digitsOnlyPhone;
+      // Keep any leading "+"/country code; the server normalizes to E.164.
+      payload.phone = payload.phone.trim();
 
       try {
         const response = await fetch('/api/appointments', {

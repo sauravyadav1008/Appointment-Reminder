@@ -1,0 +1,39 @@
+# Render deployment blueprint.
+# 1. Push this repo to GitHub.
+# 2. On https://render.com: New -> Blueprint -> select this repo.
+# 3. When prompted, paste your TWILIO_* secrets (they are not stored in git).
+# 4. Render builds, starts the server, and gives you a public https URL.
+services:
+  - type: web
+    name: whatsapp-appointment-reminder
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      # WhatsApp Cloud API (Meta) — preferred provider when set.
+      - key: WHATSAPP_CLOUD_TOKEN
+        sync: false            # set in the Render dashboard (secret)
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      # Twilio — used if Cloud API vars are absent.
+      - key: TWILIO_ACCOUNT_SID
+        sync: false            # set in the Render dashboard (secret)
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_FROM
+        sync: false            # e.g. +14155238886  (no "whatsapp:" prefix)
+      - key: TWILIO_SMS_FROM
+        sync: false
+
+      # --- Persistent data (optional, requires a paid instance) ---
+      # The free plan filesystem is EPHEMERAL: the SQLite file resets on every
+      # deploy/restart (the dashboard still reads live during a session). For data
+      # that survives restarts: change `plan` above to `starter`, uncomment the
+      # `disk` block below, and uncomment DATABASE_PATH so the DB lives on the disk.
+      # - key: DATABASE_PATH
+      #   value: /data/appointments.sqlite3
+    # disk:
+    #   name: data
+    #   mountPath: /data
+    #   sizeGB: 1
